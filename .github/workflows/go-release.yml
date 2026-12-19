@@ -156,7 +156,14 @@ jobs:
 
       - name: Create checksums
         working-directory: dist
-        run: sha256sum *.tar.gz *.zip > checksums.txt
+        run: |
+          shopt -s nullglob
+          archives=(*.tar.gz *.zip)
+          if (( ${#archives[@]} == 0 )); then
+            echo "::error::No release archives found."
+            exit 1
+          fi
+          sha256sum -- "${archives[@]}" > checksums.txt
 
       - name: Create release
         run: |
