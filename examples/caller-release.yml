@@ -1,0 +1,19 @@
+# Copy this into the consuming repository as .github/workflows/release.yml
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # required: the reusable workflow publishes the release with GITHUB_TOKEN
+
+jobs:
+  release:
+    uses: archeopternix/go-build-workflows/.github/workflows/go-release.yml@v1
+    with:
+      main-package: ./cmd/myapp
+      binary-name: myapp
+      # targets: "linux/amd64 windows/amd64"   # optional override
+      # run-tests: false                        # optional override
