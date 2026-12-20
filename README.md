@@ -1,7 +1,7 @@
 # Go release workflow
 
-Build and publish a Go command as a GitHub release in the calling repository.
-The command must build with `CGO_ENABLED=0`.
+Build and publish one or two Go commands in a single GitHub release.
+Both must cross-compile on Ubuntu with `CGO_ENABLED=0`.
 
 ## Usage
 
@@ -28,11 +28,13 @@ Push a version tag such as `v1.0.0` to run vet, tests and cross-compilation.
 The release includes a Linux tarball, a Windows ZIP containing the `.exe`,
 and `checksums.txt` with SHA-256 hashes. Branch builds are rejected.
 
-For a command under `cmd/`, see the [caller example](examples/caller-release.yml).
+For a GUI with an optional CLI, see the [caller example](examples/caller-release.yml).
+Pin a reviewed commit SHA in production. The new inputs require a revision
+that includes them.
 
 ## Inputs
 
-All inputs are optional.
+All inputs are optional. Set both second command fields together.
 
 | Input | Default |
 | --- | --- |
@@ -42,3 +44,40 @@ All inputs are optional.
 | `go-version-file` | `go.mod` |
 | `run-tests` | `true` (runs both vet and tests) |
 | `ldflags` | `-s -w -X main.version={version}` (`{version}` expands to the tag) |
+| `second-main-package` | Empty (single command) |
+| `second-binary-name` | Empty |
+| `second-ldflags` | Same default as `ldflags`, independently configurable |
+| `windows-gui` | `false`. Set to `true` to append `-H=windowsgui` on Windows and launch without a console |
+| `goyui-close-veto` | `false`. Apply the Windows close-confirmation patch supplied by the pinned GoYUI module |
+| `linux-desktop-name` | Empty. Set to generate a Linux desktop launcher |
+| `linux-desktop-icon` | Empty. Supply a repository-relative PNG path |
+| `linux-desktop-categories` | `Utility;` |
+
+Use checkout-relative package paths and distinct executable names without
+platform extensions. Only the primary command receives GUI settings, desktop
+files and the optional patch. The Windows CLI keeps its console. The patch
+requires an unreplaced GoGPU version supported by the pinned GoYUI module.
+Checked-in Windows icon resources are compiled normally.
+
+## Release contents
+
+Each command produces `<name>_<tag>_<goos>_<goarch>.zip` on Windows and
+`.tar.gz` elsewhere. Each archive includes available LICENSE, NOTICE and
+README files (including .md variants). Files under `release-assets/common/`
+and `release-assets/<goos>/` are copied beside each executable with subdirectories
+preserved. Symlinks and duplicate destinations fail the build.
+
+Publication requires every requested archive. Additional `dist-*` artifacts
+are merged into the release. Use unique filenames. One `checksums.txt`
+covers all ZIP and tar.gz archives.
+
+## Linux desktop installation
+
+From the extracted GUI directory, run the following for the example's
+256-pixel icon. Ensure `~/.local/bin` is on the desktop session's PATH.
+
+```sh
+install -Dm755 pcdgui ~/.local/bin/pcdgui
+install -Dm644 pcdgui.desktop ~/.local/share/applications/pcdgui.desktop
+install -Dm644 pcdgui.png ~/.local/share/icons/hicolor/256x256/apps/pcdgui.png
+```

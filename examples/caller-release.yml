@@ -1,19 +1,26 @@
-# Copy this into the consuming repository as .github/workflows/release.yml
+# Copy to .github/workflows/release.yml. Use a reviewed revision with GUI support.
 name: Release
 
 on:
   push:
-    tags:
-      - "v*"
-
-permissions:
-  contents: write   # required: the reusable workflow publishes the release with GITHUB_TOKEN
+    tags: ["v*"]
 
 jobs:
   release:
+    permissions:
+      contents: write
     uses: archeopternix/go-build-workflows/.github/workflows/go-release.yml@v1
     with:
-      main-package: ./cmd/myapp
-      binary-name: myapp
-      # targets: "linux/amd64 windows/amd64"   # optional override
-      # run-tests: false                        # optional override
+      main-package: ./cmd/pcdgui
+      binary-name: pcdgui
+      targets: linux/amd64 linux/arm64 windows/amd64
+      ldflags: "-s -w"
+      windows-gui: true
+      linux-desktop-name: PCD to PNG Converter
+      linux-desktop-icon: cmd/pcdgui/icons/256.png
+      linux-desktop-categories: "Graphics;Photography;"
+      goyui-close-veto: true
+
+      # Remove both lines for a GUI-only release.
+      second-main-package: ./cmd/cli
+      second-binary-name: pcdgopng
