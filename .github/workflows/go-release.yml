@@ -25,6 +25,18 @@ on:
       windows-gui:
         type: boolean
         default: false
+      windows-desktop-name:
+        type: string
+        default: ""
+      windows-icon:
+        type: string
+        default: ""
+      second-windows-desktop-name:
+        type: string
+        default: ""
+      second-windows-icon:
+        type: string
+        default: ""
       goyui-close-veto:
         type: boolean
         default: false
@@ -95,6 +107,10 @@ jobs:
           DESKTOP: ${{ inputs.linux-desktop-name }}
           CATEGORIES: ${{ inputs.linux-desktop-categories }}
           ICON: ${{ inputs.linux-desktop-icon }}
+          WIN_NAME: ${{ inputs.windows-desktop-name }}
+          WIN_ICON: ${{ inputs.windows-icon }}
+          SECOND_WIN_NAME: ${{ inputs.second-windows-desktop-name }}
+          SECOND_WIN_ICON: ${{ inputs.second-windows-icon }}
           TAG: ${{ steps.tag.outputs.version }}
         run: |
           import json, os, re
@@ -115,9 +131,20 @@ jobs:
               raise SystemExit("Set second-main-package and second-binary-name together")
           if env["PRIMARY"].casefold() == env["SECOND"].casefold():
               raise SystemExit("Binary names must be distinct")
-          for field in ("DESKTOP", "CATEGORIES"):
+          if not env["SECOND"] and (env["SECOND_WIN_NAME"] or env["SECOND_WIN_ICON"]):
+              raise SystemExit("Secondary Windows settings require a second command")
+          for field in ("DESKTOP", "CATEGORIES", "WIN_NAME", "SECOND_WIN_NAME"):
               if any(c in env[field] for c in "\r\n"):
                   raise SystemExit(f"{field} must be a single line")
+          for field in ("WIN_ICON", "SECOND_WIN_ICON"):
+              if env[field]:
+                  icon = local(env[field])
+                  if not icon.is_file() or icon.suffix.lower() != ".ico":
+                      raise SystemExit(f"Expected an ICO file: {icon}")
+                  data = icon.read_bytes()
+                  count = int.from_bytes(data[4:6], "little")
+                  if data[:4] != b"\x00\x00\x01\x00" or not count or len(data) < 6 + 16 * count:
+                      raise SystemExit(f"Invalid ICO directory: {icon}")
           if env["ICON"]:
               icon = local(env["ICON"])
               if not icon.is_file() or icon.suffix.lower() != ".png" or not icon.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
@@ -185,6 +212,10 @@ jobs:
       FLAGS: ${{ inputs.ldflags }}
       SECOND_FLAGS: ${{ inputs.second-ldflags }}
       GUI: ${{ inputs.windows-gui }}
+      WIN_NAME: ${{ inputs.windows-desktop-name }}
+      WIN_ICON: ${{ inputs.windows-icon }}
+      SECOND_WIN_NAME: ${{ inputs.second-windows-desktop-name }}
+      SECOND_WIN_ICON: ${{ inputs.second-windows-icon }}
       PATCH: ${{ inputs.goyui-close-veto }}
       DESKTOP: ${{ inputs.linux-desktop-name }}
       CATEGORIES: ${{ inputs.linux-desktop-categories }}
@@ -213,6 +244,16 @@ jobs:
           build = ["go", "build", "-trimpath"]
           if primary and windows and env["GUI"] == "true":
               flags += " -H=windowsgui"
+          prefix = "" if primary else "SECOND_"
+          title = env[prefix + "WIN_NAME"]
+          icon = env[prefix + "WIN_ICON"]
+          customize = windows and (title or icon)
+          if customize:
+              title = title or name
+              quote = '"' if '"' not in title else "'"
+              if quote in title:
+                  raise SystemExit("Windows desktop names cannot contain both quote styles")
+              flags += f" -X {quote}main.desktopName={title}{quote}"
 
           if primary and windows and env["PATCH"] == "true":
               mod = scratch / "go.mod"
@@ -247,6 +288,38 @@ jobs:
           root.mkdir()
           exe = root / (name + ".exe" if windows else name)
           subprocess.run([*build, "-ldflags", flags, "-o", exe, package], check=True)
+
+          if customize:
+              # Run the tool on the host, independent of the caller's target and module.
+              host = dict(env, GOWORK="off")
+              del host["GOOS"], host["GOARCH"]
+              tool = ["go", "run", "github.com/tc-hib/go-winres@v0.3.3"]
+              res = scratch / "resources"
+              config = res / "winres.json"
+              # Rebuild a single resource tree so replaced icons leave no orphan images.
+              result = subprocess.run([*tool, "extract", "--xml-manifest", "--dir", res, exe],
+                                      cwd=scratch, env=host, stderr=subprocess.PIPE, text=True)
+              if result.returncode:
+                  if "image doesn't have a resource directory" not in result.stderr:
+                      raise SystemExit(result.stderr)
+                  res.mkdir(exist_ok=True)
+                  resources = {}
+              else:
+                  resources = json.loads(config.read_text())
+              if icon:
+                  shutil.copyfile(icon, res / "application.ico")
+                  resources["RT_GROUP_ICON"] = {"#1": {"0000": "application.ico"}}
+              versions = resources.setdefault("RT_VERSION", {"#1": {"0000": {}}})
+              for translations in versions.values():
+                  for version in translations.values():
+                      info = version.get("info") or {"0409": {}}
+                      version["info"] = info
+                      for strings in info.values():
+                          strings.setdefault("FileVersion", env["VERSION"])
+                          strings.update(FileDescription=title, ProductName=title)
+              config.write_text(json.dumps(resources))
+              subprocess.run([*tool, "patch", "--delete", "--no-backup", "--in", config, exe],
+                             cwd=scratch, env=host, check=True)
 
           if primary and env["GOOS"] == "linux":
               if env["ICON"]:

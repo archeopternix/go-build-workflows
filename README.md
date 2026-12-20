@@ -48,6 +48,10 @@ All inputs are optional. Set both second command fields together.
 | `second-binary-name` | Empty |
 | `second-ldflags` | Same default as `ldflags`, independently configurable |
 | `windows-gui` | `false`. Set to `true` to append `-H=windowsgui` on Windows and launch without a console |
+| `windows-desktop-name` | `binary-name` when customizing Windows resources |
+| `windows-icon` | Keep embedded icons. Supply a checkout-relative ICO path to replace them |
+| `second-windows-desktop-name` | `second-binary-name` when customizing Windows resources |
+| `second-windows-icon` | Keep embedded icons. Supply a checkout-relative ICO path to replace them |
 | `goyui-close-veto` | `false`. Apply the Windows close-confirmation patch supplied by the pinned GoYUI module |
 | `linux-desktop-name` | Empty. Set to generate a Linux desktop launcher |
 | `linux-desktop-icon` | Empty. Supply a repository-relative PNG path |
@@ -57,7 +61,18 @@ Use checkout-relative package paths and distinct executable names without
 platform extensions. Only the primary command receives GUI settings, desktop
 files and the optional patch. The Windows CLI keeps its console. The patch
 requires an unreplaced GoGPU version supported by the pinned GoYUI module.
-Checked-in Windows icon resources are compiled normally.
+
+### Windows names and icons
+
+Set either Windows input for a command to customize its executable. The
+workflow sets `FileDescription` and `ProductName` and passes the name to the
+Go linker via `-X main.desktopName=…`. To display it in the title bar, declare
+`var desktopName = "My App"` in package `main` and use it when creating the
+window, for example `WithTitle(desktopName)`. A hard-coded title stays unchanged.
+
+After linking, `go-winres` replaces existing icon groups with group 1 using
+all resolutions in the supplied ICO. Checked-in `.syso` files stay in place.
+Omit both inputs for a command to leave its build unchanged.
 
 ## Release contents
 

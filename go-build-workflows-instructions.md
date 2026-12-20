@@ -8,12 +8,14 @@ of `@v1` until that tag includes the new inputs.
 ## Configure the PCD converter
 
 - Keep `windows-gui: true` so launching pcdgui.exe does not open a console.
-  Keep the Windows icon resources in the GUI package.
+  Supply the multi-resolution ICO for both commands. The workflow replaces
+  embedded icons in the release executables. Use `WithTitle(desktopName)`
+  with a package-level string variable to accept the configured title.
 - Enable `goyui-close-veto` only with a pinned GoYUI containing the patch
   for the selected GoGPU version. The workflow patches a temporary copy
   and builds from the module root so `./photoeditor` remains resolvable.
 - Keep both `second-main-package` and `second-binary-name` for the console
-  command. Remove both for GUI-only builds. Leave `second-ldflags` at its
+  command. Remove all `second-*` inputs for GUI-only builds. Leave `second-ldflags` at its
   default to inject the tag into `main.version`.
 - Check the PNG path and [Linux installation steps](README.md#linux-desktop-installation).
   Put shared files in `release-assets/common/` and platform files in
