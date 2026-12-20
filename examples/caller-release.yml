@@ -16,15 +16,11 @@ jobs:
       targets: linux/amd64 linux/arm64 windows/amd64
       ldflags: "-s -w"
       windows-gui: true
-      windows-desktop-name: PCD to PNG Converter
-      windows-icon: cmd/pcdgui/icons/pcdgui.ico
-      goyui-close-veto: true
       linux-desktop-name: PCD to PNG Converter
       linux-desktop-icon: cmd/pcdgui/icons/256.png
       linux-desktop-categories: "Graphics;Photography;"
+      goyui-close-veto: true
 
-      # Remove this block for a GUI-only release.
+      # Remove both lines for a GUI-only release.
       second-main-package: ./cmd/cli
       second-binary-name: pcdgopng
-      second-windows-desktop-name: PCD to PNG Converter
-      second-windows-icon: cmd/pcdgui/icons/pcdgui.ico
